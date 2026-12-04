@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+/build/
+/app/build/
+.DS_Store
+
+# Release signing (keep these private and backed up, never commit)
+keystore.properties
+*.jks
+*.keystore
+
+# Kotlin compiler caches
+.kotlin/
