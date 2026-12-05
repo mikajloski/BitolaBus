@@ -1,5 +1,6 @@
 package mk.bitola.bus.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -76,5 +77,35 @@ data class StopDetails(
 @Serializable
 data class DayHours(val day: String, val start: String, val end: String)
 
+
+/** A seasonal timetable: during [startDate]..[endDate] (yyyy-MM-dd), [days] replaces the normal week. */
 @Serializable
-data class OperatingHours(val default: List<DayHours> = emptyList())
+data class MonthlyOverride(
+    @SerialName("start_date") val startDate: String,
+    @SerialName("end_date") val endDate: String,
+    val days: List<DayHours> = emptyList(),
+)
+
+/** One holiday; [month] is an English month name ("january"), [description] is Macedonian. */
+@Serializable
+data class Holiday(
+    val month: String,
+    val day: Int,
+    val start: String = "00:00",
+    val end: String = "23:59",
+    val description: String = "",
+)
+
+/** The API wraps each holiday list in its own object: [{national_holidays:[…]}, {religious_holidays:[…]}]. */
+@Serializable
+data class HolidayGroup(
+    @SerialName("national_holidays") val national: List<Holiday> = emptyList(),
+    @SerialName("religious_holidays") val religious: List<Holiday> = emptyList(),
+)
+
+@Serializable
+data class OperatingHours(
+    val default: List<DayHours> = emptyList(),
+    @SerialName("monthly_overrides") val overrides: List<MonthlyOverride> = emptyList(),
+    val holidays: List<HolidayGroup> = emptyList(),
+)

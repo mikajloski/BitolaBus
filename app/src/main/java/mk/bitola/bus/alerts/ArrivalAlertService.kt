@@ -20,6 +20,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mk.bitola.bus.i18n.cyrToLatin
+import mk.bitola.bus.i18n.AppLanguage
 import mk.bitola.bus.MainActivity
 import mk.bitola.bus.R
 import mk.bitola.bus.data.Api
@@ -44,6 +46,12 @@ class ArrivalAlertService : Service() {
     private var loop: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // Pre-13 in-app language override (13+ applies the per-app language automatically).
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
+    /** Stop name in the current UI script (Latin in English mode). */
+    private fun stopName(a: ArrivalAlert) = if (AppLanguage.isMacedonian(this)) a.stopName else cyrToLatin(a.stopName)
 
     override fun onCreate() {
         super.onCreate()
@@ -122,8 +130,8 @@ class ArrivalAlertService : Service() {
         val etas = ArrivalAlerts.etas.value
         val lines = alerts.map { a ->
             val eta = etas[a.key]
-            val status = if (eta == null) "чека автобус" else "${(eta + 59) / 60} мин"
-            "Линија ${a.line} → ${a.stopName} · $status"
+            val status = if (eta == null) getString(R.string.notif_waiting_bus) else getString(R.string.eta_min, (eta + 59) / 60)
+            getString(R.string.notif_tracking_line, a.line, stopName(a), status)
         }
         val stop = PendingIntent.getService(
             this, 1,
@@ -132,24 +140,24 @@ class ArrivalAlertService : Service() {
         )
         return NotificationCompat.Builder(this, CH_TRACKING)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle(if (alerts.size <= 1) "Следам автобус" else "Следам ${alerts.size} автобуси")
-            .setContentText(lines.firstOrNull() ?: "Се подготвува…")
+            .setContentTitle(if (alerts.size <= 1) getString(R.string.notif_tracking_one) else getString(R.string.notif_tracking_many, alerts.size))
+            .setContentText(lines.firstOrNull() ?: getString(R.string.notif_preparing))
             .setStyle(NotificationCompat.InboxStyle().also { s -> lines.forEach { s.addLine(it) } })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setContentIntent(openAppIntent())
-            .addAction(0, "Откажи", stop)
+            .addAction(0, getString(R.string.cancel), stop)
             .setColor(0xFF4AF0C0.toInt())
             .build()
     }
 
     private fun notifyArrival(a: ArrivalAlert, etaSec: Int) {
-        val mins = if (etaSec < 60) "помалку од 1 мин" else "${(etaSec + 59) / 60} мин"
+        val mins = if (etaSec < 60) getString(R.string.eta_lt1_words) else getString(R.string.eta_min, (etaSec + 59) / 60)
         val n = NotificationCompat.Builder(this, CH_ARRIVAL)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle("Линија ${a.line} пристигнува!")
-            .setContentText("За $mins на ${a.stopName}. Време е да тргнеш.")
+            .setContentTitle(getString(R.string.notif_arriving_title, a.line))
+            .setContentText(getString(R.string.notif_arriving_text, mins, stopName(a)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -163,8 +171,8 @@ class ArrivalAlertService : Service() {
     private fun notifyExpired(a: ArrivalAlert) {
         val n = NotificationCompat.Builder(this, CH_TRACKING)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle("Известувањето истече")
-            .setContentText("Линија ${a.line} не пристигна до ${a.stopName} во последните 90 мин.")
+            .setContentTitle(getString(R.string.notif_expired_title))
+            .setContentText(getString(R.string.notif_expired_text, a.line, stopName(a)))
             .setAutoCancel(true)
             .setContentIntent(openAppIntent())
             .build()
@@ -180,13 +188,13 @@ private fun createChannels(ctx: Context) {
     if (Build.VERSION.SDK_INT < 26) return
     val nm = ctx.getSystemService(NotificationManager::class.java)
     nm.createNotificationChannel(
-        NotificationChannel(CH_TRACKING, "Следење автобус", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Тивко известување додека чекаш автобус"
+        NotificationChannel(CH_TRACKING, ctx.getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW).apply {
+            description = ctx.getString(R.string.channel_tracking_desc)
         }
     )
     nm.createNotificationChannel(
-        NotificationChannel(CH_ARRIVAL, "Автобусот пристигнува", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Известување кога автобусот е блиску до постојката"
+        NotificationChannel(CH_ARRIVAL, ctx.getString(R.string.channel_arrival), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = ctx.getString(R.string.channel_arrival_desc)
             enableVibration(true)
         }
     )

@@ -9,6 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
+import mk.bitola.bus.data.HoursCache
+import mk.bitola.bus.domain.DayService
+import mk.bitola.bus.domain.Ymd
+import mk.bitola.bus.domain.serviceOn
+import mk.bitola.bus.ui.serviceNote
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +22,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import mk.bitola.bus.i18n.cyrToLatin
+import mk.bitola.bus.i18n.AppLanguage
 import mk.bitola.bus.MainActivity
 import mk.bitola.bus.R
 import mk.bitola.bus.data.Api
@@ -79,7 +87,7 @@ class StopWidgetProvider : AppWidgetProvider() {
                 // Instant feedback while the request runs.
                 AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(
                     id, RemoteViews(ctx.packageName, R.layout.widget_stop).apply {
-                        setTextViewText(R.id.subtitle, "Се ажурира…")
+                        setTextViewText(R.id.subtitle, AppLanguage.wrap(ctx).getString(R.string.widget_updating))
                     },
                 )
                 update(ctx, intArrayOf(id))
@@ -104,15 +112,16 @@ class StopWidgetProvider : AppWidgetProvider() {
         scope.launch {
             try {
                 Api.init(app)
+                val loc = AppLanguage.wrap(app) // app language (pre-13 override) for strings + name script
                 val mgr = AppWidgetManager.getInstance(app)
                 for (id in ids) {
                     val stop = WidgetPrefs.get(app, id)
                     if (stop == null) {
-                        mgr.updateAppWidget(id, notConfigured(app, id))
+                        mgr.updateAppWidget(id, notConfigured(loc, id))
                         continue
                     }
                     val result = withTimeoutOrNull(FETCH_TIMEOUT_MS) { runCatching { fetch(stop.stopId) }.getOrNull() }
-                    mgr.updateAppWidget(id, render(app, id, stop, result))
+                    mgr.updateAppWidget(id, render(loc, id, stop, result))
                     scheduleNext(app, id, result?.second)
                 }
             } finally {
@@ -121,32 +130,43 @@ class StopWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    /** Stop details + route-id → line-number map (for direction variants like "1T" → "1"). */
-    private suspend fun fetch(stopId: String): Pair<StopDetails, List<StopPopupLine>> = coroutineScope {
+    /**
+     * Stop details, the rows to show, and a national holiday when that's why nothing runs today.
+     * Uses the route-id → line-number map (for direction variants like "1T" → "1") and each line's
+     * operating hours (shared [HoursCache]) so no departures are listed on holidays.
+     */
+    private suspend fun fetch(stopId: String): Triple<StopDetails, List<StopPopupLine>, DayService?> = coroutineScope {
         val details = async { Api.stopDetails(stopId) }
         val lines = async { runCatching { Api.activeBuses() }.getOrNull() }
         val d = details.await()
         val lineOf = lines.await()?.associate { it.id to it.line }
             ?: d.scheduled.associate { it.id to it.line }
-        val rows = soonestFirst(departureRows(d, lineOf))
+        val today = Ymd.today()
+        val service = d.scheduled.map { s -> async { s.id to HoursCache.getOrNull(s.id)?.let { serviceOn(it, today) } } }
+            .awaitAll().toMap()
+        val all = soonestFirst(departureRows(d, lineOf) { service[it] })
+        val rows = all
             .filter { it.liveSeconds != null || it.nextTimes.isNotEmpty() }
             .distinctBy { it.key }
             .take(ROWS)
-        d to rows
+        val holiday = all.firstNotNullOfOrNull { r -> r.today?.takeIf { it is DayService.NationalHoliday } }
+        Triple(d, rows, holiday)
     }
 
     private fun render(
         ctx: Context,
         id: Int,
         stop: WidgetStop,
-        result: Pair<StopDetails, List<StopPopupLine>>?,
+        result: Triple<StopDetails, List<StopPopupLine>, DayService?>?,
     ): RemoteViews = RemoteViews(ctx.packageName, R.layout.widget_stop).apply {
         setOnClickPendingIntent(R.id.widget_root, openStopIntent(ctx, id, stop.stopId))
         setOnClickPendingIntent(R.id.refresh, refreshPending(ctx, id))
-        setTextViewText(R.id.title, result?.first?.stopName ?: stop.name)
+        val latin = !AppLanguage.isMacedonian(ctx)
+        fun name(s: String) = if (latin) cyrToLatin(s) else s
+        setTextViewText(R.id.title, name(result?.first?.stopName ?: stop.name))
 
-        val dir = (result?.first?.direction ?: stop.direction).takeIf { it.isNotBlank() }
-        val status = if (result == null) "Нема врска" else "ажурирано ${clock(System.currentTimeMillis())}"
+        val dir = (result?.first?.direction ?: stop.direction).takeIf { it.isNotBlank() }?.let(::name)
+        val status = if (result == null) ctx.getString(R.string.offline_short) else ctx.getString(R.string.widget_updated, clock(System.currentTimeMillis()))
         setTextViewText(R.id.subtitle, listOfNotNull(dir, status).joinToString(" · "))
 
         val rows = result?.second.orEmpty()
@@ -172,8 +192,8 @@ class StopWidgetProvider : AppWidgetProvider() {
             }
         }
         val empty = when {
-            result == null -> "Допри ↻ за обид повторно"
-            rows.isEmpty() -> "Нема повеќе поласци денес"
+            result == null -> ctx.getString(R.string.widget_retry)
+            rows.isEmpty() -> result.third?.let { serviceNote(ctx, it) } ?: ctx.getString(R.string.no_more_departures_today)
             else -> null
         }
         setViewVisibility(R.id.empty, if (empty != null) View.VISIBLE else View.GONE)
@@ -181,8 +201,8 @@ class StopWidgetProvider : AppWidgetProvider() {
     }
 
     private fun notConfigured(ctx: Context, id: Int) = RemoteViews(ctx.packageName, R.layout.widget_stop).apply {
-        setTextViewText(R.id.title, "Битола Бус")
-        setTextViewText(R.id.subtitle, "Отстрани го и додај го повторно за да избереш постојка")
+        setTextViewText(R.id.title, ctx.getString(R.string.brand))
+        setTextViewText(R.id.subtitle, ctx.getString(R.string.widget_reconfigure))
         setOnClickPendingIntent(R.id.widget_root, openStopIntent(ctx, id, null))
     }
 

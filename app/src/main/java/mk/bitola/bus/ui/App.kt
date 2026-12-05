@@ -1,5 +1,8 @@
 package mk.bitola.bus.ui
 
+import mk.bitola.bus.R
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -49,12 +52,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.delay
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("map", "Мапа", Icons.Default.Map),
-    Tab("lines", "Линии", Icons.Default.Route),
-    Tab("stops", "Постојки", Icons.Default.Signpost),
+    Tab("map", R.string.tab_map, Icons.Default.Map),
+    Tab("lines", R.string.tab_lines, Icons.Default.Route),
+    Tab("stops", R.string.tab_stops, Icons.Default.Signpost),
 )
 
 private const val POLL_MS = 5_000L
@@ -186,14 +189,14 @@ private fun FloatingNav(current: String?, onSelect: (String) -> Unit) {
                     .padding(horizontal = if (selected) 18.dp else 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(t.icon, contentDescription = t.label, tint = fg, modifier = Modifier.size(22.dp))
+                Icon(t.icon, contentDescription = stringResource(t.label), tint = fg, modifier = Modifier.size(22.dp))
                 AnimatedVisibility(
                     visible = selected,
                     enter = expandHorizontally() + fadeIn(),
                     exit = shrinkHorizontally() + fadeOut(),
                 ) {
                     Text(
-                        t.label,
+                        stringResource(t.label),
                         color = fg,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelLarge,

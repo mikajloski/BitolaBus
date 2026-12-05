@@ -1,5 +1,6 @@
 package mk.bitola.bus
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -9,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import mk.bitola.bus.data.Api
+import mk.bitola.bus.i18n.AppLanguage
 import mk.bitola.bus.ui.App
 import mk.bitola.bus.ui.BusTheme
 import mk.bitola.bus.widget.refreshAllStopWidgets
@@ -22,6 +24,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private val openStop = mutableStateOf<String?>(null)
+
+    // Pre-13 in-app language override (13+ uses the system per-app language).
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

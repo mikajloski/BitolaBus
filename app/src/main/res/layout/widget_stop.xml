@@ -29,7 +29,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-black"
                 android:maxLines="1"
-                android:text="Битола Бус"
+                android:text="@string/brand"
                 android:textColor="#FFEAF0F7"
                 android:textSize="16sp" />
 
@@ -39,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Се вчитува…"
+                android:text="@string/widget_loading"
                 android:textColor="#FF8B97A8"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -48,7 +48,7 @@
             android:id="@+id/refresh"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:contentDescription="Освежи"
+            android:contentDescription="@string/refresh"
             android:padding="8dp"
             android:src="@drawable/ic_widget_refresh" />
     </LinearLayout>
@@ -123,7 +123,7 @@
                 android:paddingTop="2dp"
                 android:paddingEnd="7dp"
                 android:paddingBottom="2dp"
-                android:text="● ВО ЖИВО"
+                android:text="@string/live_tag"
                 android:textColor="#FF4AF0C0"
                 android:textSize="9sp"
                 android:visibility="gone" />
@@ -191,7 +191,7 @@
                 android:paddingTop="2dp"
                 android:paddingEnd="7dp"
                 android:paddingBottom="2dp"
-                android:text="● ВО ЖИВО"
+                android:text="@string/live_tag"
                 android:textColor="#FF4AF0C0"
                 android:textSize="9sp"
                 android:visibility="gone" />
@@ -259,7 +259,7 @@
                 android:paddingTop="2dp"
                 android:paddingEnd="7dp"
                 android:paddingBottom="2dp"
-                android:text="● ВО ЖИВО"
+                android:text="@string/live_tag"
                 android:textColor="#FF4AF0C0"
                 android:textSize="9sp"
                 android:visibility="gone" />

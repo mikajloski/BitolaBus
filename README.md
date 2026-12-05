@@ -21,10 +21,12 @@ Updates install over the previous version and keep your favourites.
 - **Live map**: estimated bus positions, route lines, every stop, satellite view.
 - **Nearest stop**: the closest stop to you, with the next departures for each line, right on the map.
 - **Lines**: timeline of stops with where the bus is now, today's operating hours, next departures per stop.
+- **Holidays & seasons**: no departures shown on non-working days, seasonal timetables applied automatically, and upcoming holidays listed per line. Movable holidays (Easter, Ramazan Bayram) are recomputed each year.
 - **Stops**: search, favourites, distance from you, live arrivals and the full timetable.
 - **Arrival alerts**: "notify me when line 4 is 5 min from my stop". Works with the screen off.
 - **Home-screen widget**: next departures from a stop of your choice. Tap it to open the stop.
-- Dark "glass" design, adaptive and themed icon, Macedonian UI.
+- **English and Macedonian**: follows your phone, with an EN/МК switch on the map. English mode shows stop names and map labels in Latin letters, and search works in either alphabet.
+- Dark "glass" design, adaptive and themed icon.
 
 ## How live positions work
 
@@ -62,10 +64,12 @@ Release builds use R8, and Compose is much faster there than in debug builds. Te
 | `alerts/` | Arrival-alert foreground service |
 | `widget/` | Home-screen widget + stop picker |
 
-## Known gaps
+## How holidays and seasons are interpreted
 
-- Holiday / seasonal timetable overrides from `getoperatinghours` aren't used yet (only the default weekly hours).
-- Macedonian-only strings (hardcoded in the screens).
+The operator's data lists national holidays as *non-working days* (no service), religious holidays separately
+(shown as "may not run"), and seasonal timetables dated 2024. The app treats seasons as yearly (month/day only),
+treats a season's day list as the whole week for that period, and recomputes Easter-based feasts and
+Ramazan Bayram for the current year. See `domain/ServiceCalendar.kt` and its unit tests.
 
 ## License
 

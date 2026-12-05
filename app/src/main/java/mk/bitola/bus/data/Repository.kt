@@ -37,7 +37,7 @@ class Repository(private val ctx: Context) {
 
     suspend fun activeBuses() = Api.activeBuses()
     suspend fun stopDetails(id: String) = Api.stopDetails(id)
-    suspend fun operatingHours(id: String) = Api.operatingHours(id)
+    suspend fun operatingHours(id: String) = HoursCache.get(id)
 
     suspend fun stops(): List<Stop> = stopsCache ?: Api.stops().also { stopsCache = it }
     suspend fun lineDetails(id: String): LineDetails = lineCache[id] ?: Api.lineDetails(id).also { lineCache[id] = it }

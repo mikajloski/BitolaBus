@@ -1,6 +1,8 @@
 package mk.bitola.bus.ui
 
 import kotlinx.coroutines.delay
+import mk.bitola.bus.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -179,7 +181,7 @@ private fun pulseAlpha(nowMs: Long): Float {
 }
 
 @Composable
-fun LivePill(text: String = "ВО ЖИВО", modifier: Modifier = Modifier) {
+fun LivePill(text: String? = null, modifier: Modifier = Modifier) {
     Row(
         modifier
             .background(MintDim, RoundedCornerShape(50))
@@ -189,14 +191,15 @@ fun LivePill(text: String = "ВО ЖИВО", modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PulseDot()
-        Text(text, style = SectionStyle.copy(fontSize = 10.sp), color = Mint)
+        Text(text ?: stringResource(R.string.live_badge), style = SectionStyle.copy(fontSize = 10.sp), color = Mint)
     }
 }
 
 /** Big countdown, e.g. "3 мин". */
 @Composable
 fun BigEta(seconds: Int, modifier: Modifier = Modifier, color: Color = Mint) {
-    val (num, unit) = etaParts(seconds)
+    val num = if (seconds < 60) "<1" else "${(seconds + 59) / 60}"
+    val unit = stringResource(R.string.unit_min)
     Row(modifier, verticalAlignment = Alignment.Bottom) {
         Text(num, color = color, fontSize = 26.sp, fontWeight = FontWeight.Black, lineHeight = 26.sp)
         Text(
@@ -209,9 +212,7 @@ fun BigEta(seconds: Int, modifier: Modifier = Modifier, color: Color = Mint) {
     }
 }
 
-fun etaParts(sec: Int): Pair<String, String> = if (sec < 60) "<1" to "мин" else "${(sec + 59) / 60}" to "мин"
 
-fun etaText(sec: Int): String = if (sec < 60) "< 1 мин" else "${(sec + 59) / 60} мин"
 
 fun String.titleCase(): String =
     split(" ").joinToString(" ") { w -> w.lowercase().replaceFirstChar { it.uppercase() } }
@@ -270,7 +271,7 @@ fun DetailHeader(
             .padding(top = 8.dp, bottom = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onBack, size = 42.dp)
+            GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, size = 42.dp)
             Box(Modifier.weight(1f))
             trailing()
         }

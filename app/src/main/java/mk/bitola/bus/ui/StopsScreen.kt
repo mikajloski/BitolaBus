@@ -6,6 +6,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import mk.bitola.bus.R
+import mk.bitola.bus.i18n.searchFold
+import mk.bitola.bus.domain.DayService
+import mk.bitola.bus.domain.runs
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -15,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
-import mk.bitola.bus.domain.MacedonianOrder
 import mk.bitola.bus.alerts.ArrivalAlert
 import mk.bitola.bus.alerts.ArrivalAlerts
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,7 +89,6 @@ import mk.bitola.bus.domain.lastKnownLocation
 import mk.bitola.bus.domain.nowMinutes
 import mk.bitola.bus.domain.upcoming
 
-private fun distLabel(m: Double): String = if (m < 1000) "${m.toInt()} м" else "%.1f км".format(m / 1000)
 
 private fun Stop.lineNumbers() = lines.map { it.line }.distinct().sortedBy { it.toIntOrNull() ?: 999 }
 
@@ -108,9 +112,12 @@ fun StopsScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
         return
     }
 
-    val filtered = remember(stops, query, loc) {
-        val f = stops.filter { query.isBlank() || it.name.contains(query, true) || it.neighbourhood.contains(query, true) }
-        loc?.let { me -> f.sortedBy { distM(me, LatLon(it.lat, it.lon)) } } ?: f.sortedWith(compareBy(MacedonianOrder) { it.name })
+    val order = nameOrder()
+    val filtered = remember(stops, query, loc, order) {
+        // Matches Cyrillic or Latin, with or without accents ("sheherezada" finds Шехерезада).
+        val q = searchFold(query.trim())
+        val f = stops.filter { q.isEmpty() || searchFold(it.name).contains(q) || searchFold(it.neighbourhood).contains(q) }
+        loc?.let { me -> f.sortedBy { distM(me, LatLon(it.lat, it.lon)) } } ?: f.sortedWith(compareBy(order) { it.name })
     }
     val favStops = remember(stops, favs) { stops.filter { it.id in favs } }
 
@@ -120,7 +127,7 @@ fun StopsScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            ScreenTitle("Постојки", subtitle = if (loc != null) "Најблиски до вас" else "${stops.size} постојки во Битола")
+            ScreenTitle(stringResource(R.string.tab_stops), subtitle = if (loc != null) stringResource(R.string.nearest_to_you_sub) else stringResource(R.string.stops_count, stops.size))
         }
         item {
             Row(
@@ -131,7 +138,7 @@ fun StopsScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
                 SearchField(query, { query = it }, Modifier.weight(1f))
                 GlassIconButton(
                     Icons.Default.MyLocation,
-                    "Најблиску до мене",
+                    stringResource(R.string.nearest_to_me),
                     onClick = {
                         permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     },
@@ -141,13 +148,13 @@ fun StopsScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
             }
         }
         if (query.isBlank() && favStops.isNotEmpty()) {
-            item { SectionLabel("ОМИЛЕНИ", color = Gold, modifier = Modifier.padding(top = 10.dp)) }
+            item { SectionLabel(stringResource(R.string.favourites_caps), color = Gold, modifier = Modifier.padding(top = 10.dp)) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(favStops, key = { "fav-" + it.id }) { s -> FavCard(s, loc, onOpen) }
                 }
             }
-            item { SectionLabel(if (loc != null) "БЛИСКУ" else "СИТЕ ПОСТОЈКИ", modifier = Modifier.padding(top = 12.dp)) }
+            item { SectionLabel(stringResource(if (loc != null) R.string.nearby_caps else R.string.all_stops_caps), modifier = Modifier.padding(top = 12.dp)) }
         }
         items(filtered, key = { it.id }) { s -> StopRow(s, loc, s.id in favs, onOpen) { vm.toggleFav(s.id) } }
     }
@@ -163,7 +170,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
         Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                Text("Каде одите?", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             BasicTextField(
                 value = query,
@@ -177,7 +184,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Default.Close,
-                "Исчисти",
+                stringResource(R.string.clear),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp).clickable { onChange("") },
             )
@@ -196,14 +203,14 @@ private fun FavCard(s: Stop, loc: LatLon?, onOpen: (String) -> Unit) {
                 Icon(Icons.Default.Star, null, tint = Gold, modifier = Modifier.size(14.dp))
                 if (loc != null) {
                     Text(
-                        distLabel(distM(loc, LatLon(s.lat, s.lon))),
+                        distText(distM(loc, LatLon(s.lat, s.lon))),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             Text(
-                s.name,
+                place(s.name),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -227,7 +234,7 @@ private fun StopRow(s: Stop, loc: LatLon?, fav: Boolean, onOpen: (String) -> Uni
         ) {
             val dist = loc?.let { distM(it, LatLon(s.lat, s.lon)) }
             Column(
-                Modifier.width(46.dp),
+                Modifier.widthIn(min = 46.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -238,7 +245,7 @@ private fun StopRow(s: Stop, loc: LatLon?, fav: Boolean, onOpen: (String) -> Uni
                 }
                 if (dist != null) {
                     Text(
-                        distLabel(dist),
+                        distText(dist),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -247,10 +254,10 @@ private fun StopRow(s: Stop, loc: LatLon?, fav: Boolean, onOpen: (String) -> Uni
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(place(s.name), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (s.direction.isNotBlank()) {
                     Text(
-                        s.direction,
+                        place(s.direction),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -268,7 +275,7 @@ private fun StopRow(s: Stop, loc: LatLon?, fav: Boolean, onOpen: (String) -> Uni
             IconButton(onClick = onFav) {
                 Icon(
                     if (fav) Icons.Default.Star else Icons.Default.StarBorder,
-                    contentDescription = "Омилена",
+                    contentDescription = stringResource(R.string.favourite),
                     tint = if (fav) Gold else MaterialTheme.colorScheme.outline,
                 )
             }
@@ -296,6 +303,7 @@ fun StopDetailScreen(
         }
     }
     val lineOf = remember(snap.list) { snap.list.associate { it.id to it.line } }
+    val todayService = rememberTodayService(vm)
     val stop = stops.firstOrNull { it.id == stopId }
     val fav = stopId in favs
     val stopName = details?.stopName ?: stop?.name ?: ""
@@ -310,7 +318,7 @@ fun StopDetailScreen(
         if (granted && a != null) {
             ArrivalAlerts.set(ctx, a)
         } else if (a != null) {
-            Toast.makeText(ctx, "Без дозвола за известувања не можам да те известам.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ctx.getString(R.string.notif_permission_denied), Toast.LENGTH_LONG).show()
         }
     }
     fun startAlert(a: ArrivalAlert) {
@@ -343,13 +351,13 @@ fun StopDetailScreen(
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         DetailHeader(
-            title = stopName,
-            subtitle = details?.direction?.takeIf { it.isNotBlank() } ?: stop?.direction,
+            title = place(stopName),
+            subtitle = (details?.direction?.takeIf { it.isNotBlank() } ?: stop?.direction)?.let { place(it) },
             onBack = back,
             trailing = {
                 GlassIconButton(
                     if (fav) Icons.Default.Star else Icons.Default.StarBorder,
-                    "Омилена",
+                    stringResource(R.string.favourite),
                     onClick = { vm.toggleFav(stopId) },
                     tint = if (fav) Gold else MaterialTheme.colorScheme.onSurface,
                     size = 42.dp,
@@ -357,7 +365,7 @@ fun StopDetailScreen(
             },
         ) {
             MintButton(
-                "Прикажи на мапа",
+                stringResource(R.string.show_on_map),
                 Icons.Default.Map,
                 onClick = { onShowOnMap(stopId) },
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -383,7 +391,7 @@ fun StopDetailScreen(
                         modifier = Modifier.padding(top = if (alertsHere.isEmpty()) 0.dp else 6.dp),
                     ) {
                         PulseDot()
-                        SectionLabel("ПРИСТИГНУВААТ", color = Mint)
+                        SectionLabel(stringResource(R.string.arriving_caps), color = Mint)
                     }
                 }
                 itemsIndexed(d.activeBuses.sortedBy { it.totalTime }, key = { i, it -> "live-${it.line}-$i" }) { _, b ->
@@ -397,9 +405,9 @@ fun StopDetailScreen(
                         ) {
                             LineBadge(line)
                             Column(Modifier.weight(1f)) {
-                                Text("Линија $line", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.line_n, line), style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "пристигнува",
+                                    stringResource(R.string.arriving),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -410,10 +418,10 @@ fun StopDetailScreen(
                     }
                 }
             }
-            item { SectionLabel("ВОЗЕН РЕД", modifier = Modifier.padding(top = 10.dp)) }
+            item { SectionLabel(stringResource(R.string.timetable_caps), modifier = Modifier.padding(top = 10.dp)) }
             items(d.scheduled, key = { "sch-" + it.id }) { s ->
                 val line = lineOf[s.id] ?: s.line
-                ScheduleCard(s, line, alertOn = alertsHere.any { it.routeId == s.id }) { dialogFor = s.id to line }
+                ScheduleCard(s, line, todayService(s.id), alertOn = alertsHere.any { it.routeId == s.id }) { dialogFor = s.id to line }
             }
         }
     }
@@ -424,7 +432,7 @@ private fun BellButton(on: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
         Icon(
             if (on) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-            contentDescription = if (on) "Известувањето е вклучено" else "Извести ме",
+            contentDescription = stringResource(if (on) R.string.alert_on else R.string.notify_me),
             tint = if (on) Mint else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -444,18 +452,18 @@ private fun AlertBanner(a: ArrivalAlert, eta: Int?, onCancel: () -> Unit) {
         Icon(Icons.Default.NotificationsActive, null, tint = Mint, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                "Линија ${a.line} · кога е ${a.thresholdSec / 60} мин далеку",
+                stringResource(R.string.alert_banner_title, a.line, a.thresholdSec / 60),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                if (eta == null) "Чекам автобусот да тргне…" else "Сега е ${etaText(eta)} далеку",
+                if (eta == null) stringResource(R.string.alert_waiting) else stringResource(R.string.alert_now_away, etaText(eta)),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = onCancel) {
-            Icon(Icons.Default.Close, "Откажи известување", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.Close, stringResource(R.string.cancel_alert), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -481,9 +489,9 @@ private fun AlertDialogSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LineBadge(line)
                 Column(Modifier.weight(1f)) {
-                    Text("Извести ме", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.notify_me), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        stopName,
+                        place(stopName),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -492,7 +500,7 @@ private fun AlertDialogSheet(
                 }
             }
             Text(
-                "Кога линија $line ќе биде на:",
+                stringResource(R.string.alert_when_line, line),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -500,7 +508,7 @@ private fun AlertDialogSheet(
                 ArrivalAlerts.THRESHOLDS_MIN.forEach { m ->
                     val sel = m == mins
                     Text(
-                        "$m мин",
+                        stringResource(R.string.eta_min, m),
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.Bold,
                         color = if (sel) Ink else MaterialTheme.colorScheme.onSurface,
@@ -514,19 +522,19 @@ private fun AlertDialogSheet(
                 }
             }
             Text(
-                "Ќе те известиме и ако телефонот е заклучен. Престанува по 90 мин.",
+                stringResource(R.string.alert_footnote),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
             )
             MintButton(
-                if (existing != null) "Промени" else "Постави известување",
+                stringResource(if (existing != null) R.string.alert_update else R.string.alert_set),
                 Icons.Default.NotificationsActive,
                 onClick = { onSet(mins) },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (existing != null) {
                 Text(
-                    "Откажи известување",
+                    stringResource(R.string.cancel_alert),
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -542,9 +550,10 @@ private fun AlertDialogSheet(
 }
 
 @Composable
-private fun ScheduleCard(s: StopSchedule, line: String, alertOn: Boolean, onBell: () -> Unit) {
+private fun ScheduleCard(s: StopSchedule, line: String, today: DayService?, alertOn: Boolean, onBell: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val next = upcoming(s.scheduledTime, 4)
+    // No departures on days the line doesn't run (holidays, seasonal days off); the full timetable stays available.
+    val next = if (today?.runs == false) emptyList() else upcoming(s.scheduledTime, 4)
     val now = nowMinutes()
     GlassCard(Modifier.fillMaxWidth(), onClick = { open = !open }) {
         Column(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp)) {
@@ -552,7 +561,7 @@ private fun ScheduleCard(s: StopSchedule, line: String, alertOn: Boolean, onBell
                 LineBadge(line, glow = false)
                 if (next.isEmpty()) {
                     Text(
-                        "Нема повеќе поласци денес",
+                        serviceNote(today)?.takeIf { today?.runs == false } ?: stringResource(R.string.no_more_departures_today),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -569,8 +578,16 @@ private fun ScheduleCard(s: StopSchedule, line: String, alertOn: Boolean, onBell
                 BellButton(alertOn, onBell)
                 Icon(
                     if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (open) "Сокриј целосен ред" else "Целосен возен ред",
+                    contentDescription = stringResource(if (open) R.string.hide_timetable else R.string.show_timetable),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (today is DayService.ReligiousHoliday) {
+                Text(
+                    serviceNote(today).orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Gold,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
             AnimatedVisibility(visible = open) {

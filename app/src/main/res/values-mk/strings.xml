@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Следни поласци од твојата постојка</string>
+    <!-- General -->
+    <string name="brand">Битола Бус</string>
+    <string name="tab_map">Мапа</string>
+    <string name="tab_lines">Линии</string>
+    <string name="tab_stops">Постојки</string>
+    <string name="back">Назад</string>
+    <string name="close">Затвори</string>
+    <string name="cancel">Откажи</string>
+    <string name="clear">Исчисти</string>
+    <string name="allow">Дозволи</string>
+    <string name="favourite">Омилена</string>
+    <string name="refresh">Освежи</string>
+    <string name="lang_button">МК</string>
+    <string name="lang_switch_desc">Јазик: македонски. Префрли на англиски</string>
+    <!-- Time and distance -->
+    <string name="unit_min">мин</string>
+    <string name="eta_min">%d мин</string>
+    <string name="eta_lt1">&lt; 1 мин</string>
+    <string name="eta_lt1_words">помалку од 1 мин</string>
+    <string name="eta_in">● за %s</string>
+    <string name="dist_m">%d м</string>
+    <string name="dist_km">%.1f км</string>
+    <string name="walk_label">%1$d мин пешки · %2$s</string>
+    <string name="dist_away">%s од тебе</string>
+    <!-- Live -->
+    <string name="live_badge">ВО ЖИВО</string>
+    <string name="live_tag">● ВО ЖИВО</string>
+    <string name="live_title">Во живо</string>
+    <string name="live_now_caps">ВО ЖИВО СЕГА</string>
+    <string name="live_count">%d во живо</string>
+    <string name="no_live">Нема во живо</string>
+    <string name="offline_short">Нема врска</string>
+    <string name="server_offline">Нема врска со серверот</string>
+    <string name="no_buses_now">Нема автобуси на пат во моментов</string>
+    <string name="empty_live_hint">Кога ќе тргне автобус, ќе се појави тука. Возниот ред е во „Линии“.</string>
+    <string name="expand">Прошири</string>
+    <string name="collapse">Собери</string>
+    <string name="all_chip">Сите</string>
+    <string name="line_n">Линија %s</string>
+    <!-- Map -->
+    <string name="satellite">Сателит</string>
+    <string name="my_location">Моја локација</string>
+    <string name="line_details">Детали за линијата</string>
+    <string name="stop_details">Детали за постојката</string>
+    <string name="next_stop_caps">СЛЕДНА ПОСТОЈКА</string>
+    <string name="loading_timetable">Се вчитува возен ред…</string>
+    <string name="no_timetable">Нема возен ред</string>
+    <string name="no_more_today_short">Нема повеќе денес</string>
+    <!-- Nearest stop -->
+    <string name="nearest_stop_title">Најблиска постојка</string>
+    <string name="nearest_allow_hint">Дозволи локација за да ги видиш следните поласци до тебе</string>
+    <string name="finding_nearest">Ја барам најблиската постојка…</string>
+    <string name="nearest_to_you_caps">НАЈБЛИСКУ ДО ТЕБЕ</string>
+    <string name="nearest_stop_caps">НАЈБЛИСКА ПОСТОЈКА</string>
+    <string name="no_more_departures_today">Нема повеќе поласци денес</string>
+    <!-- Lines -->
+    <string name="lines_subtitle">%1$d насоки · %2$d во живо</string>
+    <string name="all_lines_caps">СИТЕ ЛИНИИ</string>
+    <string name="next_stop_inline">Следна: %s</string>
+    <string name="no_service_today">Денес не вози</string>
+    <string name="today_hours">Денес %1$s – %2$s</string>
+    <string name="show_on_map">Прикажи на мапа</string>
+    <string name="n_stops_caps">%d ПОСТОЈКИ</string>
+    <string name="bus_arriving_eta">Автобусот пристигнува · %s</string>
+    <!-- Stops -->
+    <string name="nearest_to_you_sub">Најблиски до вас</string>
+    <string name="stops_count">%d постојки во Битола</string>
+    <string name="nearest_to_me">Најблиску до мене</string>
+    <string name="favourites_caps">ОМИЛЕНИ</string>
+    <string name="nearby_caps">БЛИСКУ</string>
+    <string name="all_stops_caps">СИТЕ ПОСТОЈКИ</string>
+    <string name="search_hint">Каде одите?</string>
+    <string name="arriving_caps">ПРИСТИГНУВААТ</string>
+    <string name="arriving">пристигнува</string>
+    <string name="timetable_caps">ВОЗЕН РЕД</string>
+    <string name="hide_timetable">Сокриј целосен ред</string>
+    <string name="show_timetable">Целосен возен ред</string>
+    <!-- Arrival alerts -->
+    <string name="notify_me">Извести ме</string>
+    <string name="alert_on">Известувањето е вклучено</string>
+    <string name="alert_banner_title">Линија %1$s · кога е %2$d мин далеку</string>
+    <string name="alert_waiting">Чекам автобусот да тргне…</string>
+    <string name="alert_now_away">Сега е %s далеку</string>
+    <string name="cancel_alert">Откажи известување</string>
+    <string name="alert_when_line">Кога линија %s ќе биде на:</string>
+    <string name="alert_footnote">Ќе те известиме и ако телефонот е заклучен. Престанува по 90 мин.</string>
+    <string name="alert_update">Промени</string>
+    <string name="alert_set">Постави известување</string>
+    <string name="notif_permission_denied">Без дозвола за известувања не можам да те известам.</string>
+    <string name="notif_waiting_bus">чека автобус</string>
+    <string name="notif_tracking_line">Линија %1$s → %2$s · %3$s</string>
+    <string name="notif_tracking_one">Следам автобус</string>
+    <string name="notif_tracking_many">Следам %d автобуси</string>
+    <string name="notif_preparing">Се подготвува…</string>
+    <string name="notif_arriving_title">Линија %s пристигнува!</string>
+    <string name="notif_arriving_text">За %1$s на %2$s. Време е да тргнеш.</string>
+    <string name="notif_expired_title">Известувањето истече</string>
+    <string name="notif_expired_text">Линија %1$s не пристигна до %2$s во последните 90 мин.</string>
+    <string name="channel_tracking">Следење автобус</string>
+    <string name="channel_tracking_desc">Тивко известување додека чекаш автобус</string>
+    <string name="channel_arrival">Автобусот пристигнува</string>
+    <string name="channel_arrival_desc">Известување кога автобусот е блиску до постојката</string>
+    <!-- Widget -->
+    <string name="picker_title">Избери постојка</string>
+    <string name="picker_subtitle">Виџетот ќе ги прикажува следните поласци</string>
+    <string name="picker_offline">Нема врска со серверот. Обиди се повторно.</string>
+    <string name="widget_loading">Се вчитува…</string>
+    <string name="widget_updating">Се ажурира…</string>
+    <string name="widget_updated">ажурирано %s</string>
+    <string name="widget_retry">Допри ↻ за обид повторно</string>
+    <string name="widget_reconfigure">Отстрани го и додај го повторно за да избереш постојка</string>
+    <!-- Holidays &amp; seasonal timetables -->
+    <string name="holiday_no_service">%s · не вози</string>
+    <string name="religious_may_not_run">%s · можно е да не вози</string>
+    <string name="today_hours_seasonal">Денес %1$s – %2$s · сезонски ред</string>
+    <string name="no_service_short">Не вози</string>
+    <string name="holidays_seasons_caps">ПРАЗНИЦИ И СЕЗОНИ</string>
+    <string name="season_range">Сезонски возен ред %1$s – %2$s</string>
+    <string name="season_now">важи сега</string>
+    <string name="religious_tag">верски празник</string>
+    <string-array name="weekdays_short"><item>Нед</item><item>Пон</item><item>Вто</item><item>Сре</item><item>Чет</item><item>Пет</item><item>Саб</item></string-array>
+    <plurals name="buses_on_road">
+        <item quantity="one">%d автобус на пат</item>
+        <item quantity="other">%d автобуси на пат</item>
+    </plurals>
+</resources>

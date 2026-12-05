@@ -6,6 +6,13 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.RectF
+import mk.bitola.bus.R
+import mk.bitola.bus.i18n.AppLanguage
+import mk.bitola.bus.domain.DayService
+import mk.bitola.bus.domain.runs
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -189,7 +196,7 @@ fun MapScreen(
     val snap by vm.snapshot.collectAsStateWithLifecycle()
     val focusStopId by vm.focusStopId.collectAsStateWithLifecycle()
     val satellite by vm.satellite.collectAsStateWithLifecycle()
-    val error by vm.error.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
 
     var picked by remember { mutableStateOf<String?>(null) }
     var tappedStopId by remember { mutableStateOf<String?>(null) }
@@ -206,6 +213,7 @@ fun MapScreen(
     val activeStopId = if (pickedBus == null) (tappedStopId ?: autoStopId) else null
     val activeStop = remember(activeStopId, stops) { activeStopId?.let { id -> stops.firstOrNull { it.id == id } } }
     val lineOf = remember(snap.list) { snap.list.associate { it.id to it.line } }
+    val todayService = rememberTodayService(vm)
 
     val latestStops by rememberUpdatedState(stops)
     val latestPickedBus by rememberUpdatedState(pickedBus)
@@ -348,12 +356,13 @@ fun MapScreen(
     }
 
     // Style (re)load: street <-> satellite. Layers are re-added each time.
-    LaunchedEffect(map, satellite) {
+    val latinLabels = isLatin()
+    LaunchedEffect(map, satellite, latinLabels) {
         val m = map ?: return@LaunchedEffect
         val sat = satellite ?: return@LaunchedEffect
         styleReady = false
         val b = Style.Builder().fromUri(if (sat) SAT_STYLE_URL else STYLE_URL)
-        m.setStyle(b) { style -> setupLayers(style); styleReady = true }
+        m.setStyle(b) { style -> localizeLabels(style, latinLabels); setupLayers(style); styleReady = true }
     }
 
     // Focus requested stop when navigating from StopDetailScreen.
@@ -498,6 +507,7 @@ fun MapScreen(
                                 stop = activeStop,
                                 state = stopPopupState,
                                 lineOf = lineOf,
+                                today = todayService,
                                 onOpenStop = { onOpenStop(activeStop.id) },
                                 onDismiss = {
                                     if (tappedStopId == activeStop.id) tappedStopId = null
@@ -512,7 +522,7 @@ fun MapScreen(
                     }
                 }
 
-                MapHeader(liveCount = buses.size, error = error, modifier = Modifier.align(Alignment.TopCenter))
+                MapHeader(liveCount = buses.size, offline = offline, modifier = Modifier.align(Alignment.TopCenter))
 
                 Column(
                     Modifier
@@ -524,10 +534,10 @@ fun MapScreen(
                         Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        GlassIconButton(Icons.Default.Layers, "Сателит", onClick = { vm.toggleSatellite() }, active = isSat)
+                        GlassIconButton(Icons.Default.Layers, stringResource(R.string.satellite), onClick = { vm.toggleSatellite() }, active = isSat)
                         GlassIconButton(
                             Icons.Default.MyLocation,
-                            "Моја локација",
+                            stringResource(R.string.my_location),
                             onClick = {
                                 permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             },
@@ -585,7 +595,8 @@ fun MapScreen(
 }
 
 @Composable
-private fun MapHeader(liveCount: Int, error: String?, modifier: Modifier = Modifier) {
+private fun MapHeader(liveCount: Int, offline: Boolean, modifier: Modifier = Modifier) {
+    val activity = LocalContext.current.findActivity()
     Row(
         modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -598,7 +609,25 @@ private fun MapHeader(liveCount: Int, error: String?, modifier: Modifier = Modif
             Box(Modifier.size(28.dp).background(Mint, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.DirectionsBus, null, tint = Ink, modifier = Modifier.size(16.dp))
             }
-            Text("Битола Бус", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+            Text(stringResource(R.string.brand), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+        }
+        // Language switch: shows the current language, tap for the other one.
+        Row(
+            Modifier
+                .padding(start = 8.dp)
+                .glass(RoundedCornerShape(50), GlassFillStrong)
+                .clickable(enabled = activity != null) { activity?.let { AppLanguage.toggle(it) } }
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                Icons.Default.Language,
+                contentDescription = stringResource(R.string.lang_switch_desc),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(stringResource(R.string.lang_button), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         Box(Modifier.weight(1f))
         Row(
@@ -606,13 +635,13 @@ private fun MapHeader(liveCount: Int, error: String?, modifier: Modifier = Modif
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            if (error != null) {
+            if (offline) {
                 Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.error, CircleShape))
-                Text("Нема врска", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.offline_short), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             } else {
                 PulseDot(if (liveCount > 0) Mint else MaterialTheme.colorScheme.outline)
                 Text(
-                    if (liveCount > 0) "$liveCount во живо" else "Нема во живо",
+                    if (liveCount > 0) stringResource(R.string.live_count, liveCount) else stringResource(R.string.no_live),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -694,12 +723,11 @@ private fun LinesSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Во живо", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.live_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         when (buses.size) {
-                            0 -> "Нема автобуси на пат во моментов"
-                            1 -> "1 автобус на пат"
-                            else -> "${buses.size} автобуси на пат"
+                            0 -> stringResource(R.string.no_buses_now)
+                            else -> pluralStringResource(R.plurals.buses_on_road, buses.size, buses.size)
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -707,7 +735,7 @@ private fun LinesSheet(
                 }
                 Icon(
                     if (expanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                    contentDescription = if (expanded) "Собери" else "Прошири",
+                    contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -719,17 +747,17 @@ private fun LinesSheet(
             modifier = Modifier.padding(top = 12.dp),
         ) {
             item(key = "all") {
-                FilterChip(label = "Сите", color = Mint, selected = selected.isEmpty(), onClick = onClearLines)
+                FilterChip(label = stringResource(R.string.all_chip), color = Mint, selected = selected.isEmpty(), onClick = onClearLines)
             }
             items(lineNumbers, key = { it }) { n ->
-                FilterChip(label = "Линија $n", color = lineColor(n), selected = n in selected, onClick = { onToggleLine(n) })
+                FilterChip(label = stringResource(R.string.line_n, n), color = lineColor(n), selected = n in selected, onClick = { onToggleLine(n) })
             }
         }
 
         if (expanded) {
             if (sorted.isEmpty()) {
                 Text(
-                    "Кога ќе тргне автобус, ќе се појави тука. Возниот ред е во „Линии“.",
+                    stringResource(R.string.empty_live_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
@@ -754,14 +782,14 @@ private fun LinesSheet(
                             LineBadge(b.line)
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    b.description.titleCase(),
+                                    place(b.description.titleCase()),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    "→ ${b.nextStopName}",
+                                    "→ ${place(b.nextStopName)}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -817,7 +845,7 @@ private fun BusSheet(bus: LiveBus, onClose: () -> Unit, onOpenLine: () -> Unit) 
             LineBadge(bus.line)
             Column(Modifier.weight(1f)) {
                 Text(
-                    bus.description.titleCase(),
+                    place(bus.description.titleCase()),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -825,7 +853,7 @@ private fun BusSheet(bus: LiveBus, onClose: () -> Unit, onOpenLine: () -> Unit) 
                 )
                 LivePill(modifier = Modifier.padding(top = 6.dp))
             }
-            GlassIconButton(Icons.Default.Close, "Затвори", onClick = onClose, size = 36.dp)
+            GlassIconButton(Icons.Default.Close, stringResource(R.string.close), onClick = onClose, size = 36.dp)
         }
         Row(
             Modifier
@@ -836,9 +864,9 @@ private fun BusSheet(bus: LiveBus, onClose: () -> Unit, onOpenLine: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                SectionLabel("СЛЕДНА ПОСТОЈКА")
+                SectionLabel(stringResource(R.string.next_stop_caps))
                 Text(
-                    bus.nextStopName,
+                    place(bus.nextStopName),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -847,7 +875,7 @@ private fun BusSheet(bus: LiveBus, onClose: () -> Unit, onOpenLine: () -> Unit) 
             }
             BigEta(bus.secondsLeft, color = accent)
         }
-        MintButton("Детали за линијата", Icons.Default.Route, onClick = onOpenLine, modifier = Modifier.fillMaxWidth())
+        MintButton(stringResource(R.string.line_details), Icons.Default.Route, onClick = onOpenLine, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -883,19 +911,28 @@ data class StopPopupLine(
     val line: String,
     val liveSeconds: Int?,
     val nextTimes: List<String>,
+    /** How the route runs today (holiday / season); null when the hours aren't known yet. */
+    val today: DayService? = null,
 )
 
 /** Merges a stop's timetable with its live arrivals, one row per route-direction. Unsorted. */
-fun departureRows(details: StopDetails, lineOf: Map<String, String>): List<StopPopupLine> {
+fun departureRows(
+    details: StopDetails,
+    lineOf: Map<String, String>,
+    /** Today's service per route id (holidays, seasons); scheduled times are hidden when it doesn't run. */
+    today: (String) -> DayService? = { null },
+): List<StopPopupLine> {
     val liveByRoute = details.activeBuses.groupBy { it.line }
         .mapValues { (_, list) -> list.minOf { it.totalTime }.toInt() }
     val schIds = details.scheduled.map { it.id }.toSet()
     val fromSch = details.scheduled.map { s ->
+        val service = today(s.id)
         StopPopupLine(
             key = "sch-${s.id}",
             line = lineOf[s.id] ?: s.line,
             liveSeconds = liveByRoute[s.id],
-            nextTimes = upcoming(s.scheduledTime, 3),
+            nextTimes = if (service?.runs == false) emptyList() else upcoming(s.scheduledTime, 3),
+            today = service,
         )
     }
     val extraLive = details.activeBuses
@@ -917,6 +954,7 @@ private fun StopPopup(
     stop: Stop,
     state: StopPopupState,
     lineOf: Map<String, String>,
+    today: (String) -> DayService?,
     onOpenStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -935,7 +973,7 @@ private fun StopPopup(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            stop.name,
+                            place(stop.name),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
@@ -943,7 +981,7 @@ private fun StopPopup(
                         )
                         if (stop.direction.isNotBlank()) {
                             Text(
-                                stop.direction,
+                                place(stop.direction),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -953,7 +991,7 @@ private fun StopPopup(
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Детали за постојката",
+                        contentDescription = stringResource(R.string.stop_details),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
@@ -964,7 +1002,7 @@ private fun StopPopup(
                 ) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "Затвори",
+                        contentDescription = stringResource(R.string.close),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
@@ -991,7 +1029,7 @@ private fun StopPopup(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Text("Се вчитува возен ред...", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.loading_timetable), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -1006,13 +1044,13 @@ private fun StopPopup(
                             badges.forEach { LineBadge(it, compact = true) }
                         }
                     }
-                    Text("Нема врска со серверот", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.server_offline), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 }
 
                 is StopPopupState.Loaded -> {
                     val details = state.details
-                    val rows = remember(details, lineOf) {
-                        departureRows(details, lineOf).sortedBy { it.line.toIntOrNull() ?: 999 }
+                    val rows = remember(details, lineOf, today) {
+                        departureRows(details, lineOf, today).sortedBy { it.line.toIntOrNull() ?: 999 }
                     }
 
                     if (rows.isEmpty()) {
@@ -1026,7 +1064,7 @@ private fun StopPopup(
                                 badges.forEach { LineBadge(it, compact = true) }
                             }
                         }
-                        Text("Нема возен ред", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.no_timetable), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Column(
                             modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
@@ -1042,7 +1080,7 @@ private fun StopPopup(
                                     Column(Modifier.weight(1f)) {
                                         if (row.liveSeconds != null) {
                                             Text(
-                                                "● за ${etaText(row.liveSeconds)}",
+                                                stringResource(R.string.eta_in, etaText(row.liveSeconds)),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.primary,
@@ -1056,7 +1094,7 @@ private fun StopPopup(
                                             )
                                         } else if (row.liveSeconds == null) {
                                             Text(
-                                                "Нема повеќе денес",
+                                                serviceNote(row.today) ?: stringResource(R.string.no_more_today_short),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -1232,3 +1270,24 @@ private fun routesJson(models: List<LineModel>): String = buildJsonObject {
 }.toString()
 
 private fun buildJsonArrayOf(p: LatLon) = kotlinx.serialization.json.buildJsonArray { add(p.lon); add(p.lat) }
+
+/**
+ * Map labels in the app's language. The MapTiler styles mostly show the local (Cyrillic) `name`,
+ * plus `name:en` for a few places. English: prefer English, then the tiles' Latin form, then local.
+ * Macedonian: prefer the Macedonian name ("Битола" instead of "Bitola"). Road numbers (`ref`)
+ * and anything not label-by-name is left alone.
+ */
+private fun localizeLabels(style: Style, latin: Boolean) {
+    val expr = if (latin) {
+        Expression.coalesce(Expression.get("name:en"), Expression.get("name:latin"), Expression.get("name"))
+    } else {
+        Expression.coalesce(Expression.get("name:mk"), Expression.get("name"))
+    }
+    for (layer in style.layers) {
+        if (layer !is SymbolLayer) continue
+        val current = layer.textField
+        val text = (current.expression?.toString() ?: current.value?.toString()).orEmpty()
+        if ("name" !in text || "ref" in text) continue
+        layer.setProperties(textField(expr))
+    }
+}

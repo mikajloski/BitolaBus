@@ -2,6 +2,18 @@
 
 package mk.bitola.bus.ui
 
+import mk.bitola.bus.R
+import mk.bitola.bus.domain.DayService
+import mk.bitola.bus.domain.Ymd
+import mk.bitola.bus.domain.covers
+import mk.bitola.bus.domain.serviceOn
+import mk.bitola.bus.domain.upcomingHolidays
+import mk.bitola.bus.domain.runs
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mk.bitola.bus.data.ActiveBus
 import mk.bitola.bus.data.OperatingHours
 import mk.bitola.bus.domain.upcoming
-import java.util.Calendar
 
 @Composable
 fun LinesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
@@ -67,6 +78,7 @@ fun LinesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
     // LazyColumn crashes on duplicate keys, so keep one entry per id.
     val sorted = snap.list.distinctBy { it.id }.sortedBy { it.line.toIntOrNull() ?: 999 }
     val liveById = buses.associateBy { it.routeId }
+    val todayService = rememberTodayService(vm)
     val liveRoutes = sorted.filter { it.id in liveById }
     val idleRoutes = sorted.filter { it.id !in liveById }
 
@@ -77,8 +89,8 @@ fun LinesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
     ) {
         item {
             ScreenTitle(
-                "Линии",
-                subtitle = "${sorted.size} насоки · ${liveRoutes.size} во живо",
+                stringResource(R.string.tab_lines),
+                subtitle = stringResource(R.string.lines_subtitle, sorted.size, liveRoutes.size),
             )
         }
         if (liveRoutes.isNotEmpty()) {
@@ -89,20 +101,20 @@ fun LinesScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
                 ) {
                     PulseDot()
-                    SectionLabel("ВО ЖИВО СЕГА", color = Mint)
+                    SectionLabel(stringResource(R.string.live_now_caps), color = Mint)
                 }
             }
             items(liveRoutes, key = { "live-" + it.id }) { r -> LineCard(r, liveById[r.id], onOpen) }
         }
         if (idleRoutes.isNotEmpty()) {
-            item { SectionLabel("СИТЕ ЛИНИИ", modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) }
-            items(idleRoutes, key = { "all-" + it.id }) { r -> LineCard(r, null, onOpen) }
+            item { SectionLabel(stringResource(R.string.all_lines_caps), modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) }
+            items(idleRoutes, key = { "all-" + it.id }) { r -> LineCard(r, null, onOpen, todayService(r.id)) }
         }
     }
 }
 
 @Composable
-private fun LineCard(r: ActiveBus, live: LiveBus?, onOpen: (String) -> Unit) {
+private fun LineCard(r: ActiveBus, live: LiveBus?, onOpen: (String) -> Unit, today: DayService? = null) {
     val col = lineColor(r.line)
     GlassCard(
         onClick = { onOpen(r.id) },
@@ -117,15 +129,26 @@ private fun LineCard(r: ActiveBus, live: LiveBus?, onOpen: (String) -> Unit) {
             LineBadge(r.line, glow = live != null)
             Column(Modifier.weight(1f)) {
                 Text(
-                    r.description.titleCase(),
+                    place(r.description.titleCase()),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Not running today (holiday / seasonal day off): say so instead of looking like a normal day.
+                if (live == null) serviceNote(today)?.let { note ->
+                    Text(
+                        note,
+                        color = if (today is DayService.ReligiousHoliday) Gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 if (live != null) {
                     Text(
-                        "Следна: ${live.nextStopName}",
+                        stringResource(R.string.next_stop_inline, place(live.nextStopName)),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
@@ -157,12 +180,6 @@ private fun Color.compositeOnGlass(): Color = Color(
 
 private val DAYS = listOf("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 
-private fun todayText(h: OperatingHours?): String {
-    if (h == null) return ""
-    val today = DAYS[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
-    val d = h.default.firstOrNull { it.day == today } ?: return "Денес не вози"
-    return "Денес ${d.start} – ${d.end}"
-}
 
 @Composable
 fun LineDetailScreen(
@@ -176,6 +193,8 @@ fun LineDetailScreen(
     val buses by vm.liveBuses.collectAsStateWithLifecycle()
     LaunchedEffect(routeId) { vm.ensureLine(routeId) }
     val hours by produceState<OperatingHours?>(null, routeId) { value = runCatching { vm.operatingHours(routeId) }.getOrNull() }
+    val today = Ymd.today()
+    val service = remember(hours, today) { hours?.let { serviceOn(it, today) } }
 
     val model = models[routeId]
     val live = buses.firstOrNull { it.routeId == routeId }
@@ -184,11 +203,11 @@ fun LineDetailScreen(
 
     Column(Modifier.fillMaxSize().background(Ink)) {
         DetailHeader(
-            title = model?.details?.description?.titleCase() ?: "Линија $routeId",
+            title = model?.details?.description?.titleCase()?.let { place(it) } ?: stringResource(R.string.line_n, routeId),
             onBack = back,
             accent = accent,
             leading = lineNo?.let { { LineBadge(it) } },
-            subtitle = todayText(hours).ifEmpty { null },
+            subtitle = todayServiceText(service),
         ) {
             if (model != null) {
                 Row(
@@ -197,7 +216,7 @@ fun LineDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MintButton(
-                        "Прикажи на мапа",
+                        stringResource(R.string.show_on_map),
                         Icons.Default.Map,
                         onClick = { onShowOnMap(model.details.line) },
                         modifier = Modifier.weight(1f),
@@ -218,9 +237,9 @@ fun LineDetailScreen(
                                 Icon(Icons.Default.DirectionsBus, null, tint = Mint, modifier = Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f)) {
-                                SectionLabel("СЛЕДНА ПОСТОЈКА")
+                                SectionLabel(stringResource(R.string.next_stop_caps))
                                 Text(
-                                    live.nextStopName,
+                                    place(live.nextStopName),
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -243,16 +262,17 @@ fun LineDetailScreen(
         LazyColumn(
             contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 4.dp, bottom = bottomInset()),
         ) {
+            hours?.let { h -> item(key = "holidays") { HolidaysSeasonsCard(h, today) } }
             item {
                 SectionLabel(
-                    "${model.ordered.size} ПОСТОЈКИ",
+                    stringResource(R.string.n_stops_caps, model.ordered.size),
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
                 )
             }
             itemsIndexed(model.ordered, key = { _, s -> s.id }) { idx, s ->
                 val here = live?.nextStopId == s.id
                 val passed = liveIdx >= 0 && idx < liveIdx
-                val next = upcoming(s.scheduledTime, 2)
+                val next = if (service?.runs == false && live == null) emptyList() else upcoming(s.scheduledTime, 2)
                 val terminal = idx == 0 || idx == lastIdx
                 Row(
                     Modifier
@@ -300,14 +320,14 @@ fun LineDetailScreen(
                     }
                     Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
                         Text(
-                            s.name,
+                            place(s.name),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (here || terminal) FontWeight.Bold else FontWeight.Normal,
                             color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         )
                         if (here && live != null) {
                             Text(
-                                "Автобусот пристигнува · ${etaText(live.secondsLeft)}",
+                                stringResource(R.string.bus_arriving_eta, etaText(live.secondsLeft)),
                                 color = accent,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -329,3 +349,96 @@ fun LineDetailScreen(
     }
 }
 
+
+/** Seasonal timetables of this line and its non-working days in the next 60 days. Hidden when there are none. */
+@Composable
+private fun HolidaysSeasonsCard(h: OperatingHours, today: Ymd) {
+    val upcoming = remember(h, today) { upcomingHolidays(h, today, 60).take(4) }
+    // Seasons identical to the normal week tell the user nothing, so they are left out.
+    val seasons = h.overrides.filter {
+        Ymd.parse(it.startDate) != null && Ymd.parse(it.endDate) != null && it.days.toSet() != h.default.toSet()
+    }
+    if (upcoming.isEmpty() && seasons.isEmpty()) return
+    val weekdays = stringArrayResource(R.array.weekdays_short)
+
+    GlassCard(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionLabel(stringResource(R.string.holidays_seasons_caps))
+            seasons.forEach { o ->
+                val from = Ymd.parse(o.startDate)!!
+                val to = Ymd.parse(o.endDate)!!
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        Icons.Default.DateRange,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(R.string.season_range, from.short(), to.short()),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (covers(o, today)) {
+                                Text(
+                                    stringResource(R.string.season_now),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Mint,
+                                    modifier = Modifier
+                                        .background(MintDim, RoundedCornerShape(50))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            weekSummary(o.days, weekdays),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+            }
+            upcoming.forEach { (date, s) ->
+                val religious = s is DayService.ReligiousHoliday
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(
+                        Icons.Default.Event,
+                        null,
+                        tint = if (religious) MaterialTheme.colorScheme.onSurfaceVariant else Gold,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        date.short(),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (date == today) Gold else MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        serviceNote(s).orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact week: days with the same hours are grouped, runs of 3+ days become a range:
+ * "Mon–Sat 06:20–21:00", "Tue, Fri 05:30–20:55".
+ */
+private fun weekSummary(days: List<mk.bitola.bus.data.DayHours>, names: Array<String>): String =
+    days.groupBy { it.start to it.end }.entries.joinToString("  ·  ") { (hours, group) ->
+        val idx = group.map { DAYS.indexOf(it.day.lowercase()) }.filter { it >= 0 }.distinct().sorted()
+        val dayText = if (idx.size >= 3 && idx.last() - idx.first() == idx.size - 1) {
+            "${names[idx.first()]}–${names[idx.last()]}"
+        } else {
+            idx.joinToString(", ") { names[it] }
+        }
+        "$dayText ${hours.first}–${hours.second}"
+    }

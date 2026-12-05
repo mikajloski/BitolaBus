@@ -48,11 +48,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val stops = MutableStateFlow<List<Stop>>(emptyList())
     val selectedLines = MutableStateFlow<Set<String>>(emptySet())
     val lineModels = MutableStateFlow<Map<String, LineModel>>(emptyMap())
-    val error = MutableStateFlow<String?>(null)
+    /** True while the last live poll failed (UI shows a localized "offline" badge). */
+    val offline = MutableStateFlow(false)
     val userLoc = MutableStateFlow<LatLon?>(null)
     val focusStopId = MutableStateFlow<String?>(null)
     val favorites = repo.favorites.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val satellite = repo.satellite.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Operating hours (weekly, seasonal, holidays) per route id; filled in once the route list is known. */
+    val hours = MutableStateFlow<Map<String, OperatingHours>>(emptyMap())
+    private val hoursLoading = ConcurrentHashMap.newKeySet<String>()
 
     val lineNumbers: StateFlow<List<String>> = snapshot
         .map { s -> s.list.map { it.line }.distinct().sortedBy { it.toIntOrNull() ?: 999 } }
@@ -92,13 +97,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val list = repo.activeBuses()
             snapshot.value = Snapshot(list, SystemClock.elapsedRealtime())
-            error.value = null
+            offline.value = false
             val sel = selectedLines.value
             list.filter { it.isLive || it.line in sel }.forEach { ensureLine(it.id) }
+            list.map { it.id }.distinct().forEach { ensureHours(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error.value = "Нема врска со серверот"
+            offline.value = true
         }
     }
 
@@ -119,6 +125,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
             } finally {
                 loading.remove(routeId)
+            }
+        }
+    }
+
+    private fun ensureHours(routeId: String) {
+        if (hours.value.containsKey(routeId) || !hoursLoading.add(routeId)) return
+        viewModelScope.launch {
+            try {
+                repo.operatingHours(routeId).let { h -> hours.update { it + (routeId to h) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
+                hoursLoading.remove(routeId)
             }
         }
     }

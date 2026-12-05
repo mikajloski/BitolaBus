@@ -1,4 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Bitola Bus</string>
-    <string name="widget_description">Следни поласци од твојата постојка</string>
+    <string name="app_name" translatable="false">Bitola Bus</string>
+    <string name="widget_description">Next departures from your stop</string>
+    <!-- General -->
+    <string name="brand">Bitola Bus</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_lines">Lines</string>
+    <string name="tab_stops">Stops</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear">Clear</string>
+    <string name="allow">Allow</string>
+    <string name="favourite">Favourite</string>
+    <string name="refresh">Refresh</string>
+    <string name="lang_button">EN</string>
+    <string name="lang_switch_desc">Language: English. Switch to Macedonian</string>
+    <!-- Time and distance -->
+    <string name="unit_min">min</string>
+    <string name="eta_min">%d min</string>
+    <string name="eta_lt1">&lt; 1 min</string>
+    <string name="eta_lt1_words">less than 1 min</string>
+    <string name="eta_in">● in %s</string>
+    <string name="dist_m">%d m</string>
+    <string name="dist_km">%.1f km</string>
+    <string name="walk_label">%1$d min walk · %2$s</string>
+    <string name="dist_away">%s away</string>
+    <!-- Live -->
+    <string name="live_badge">LIVE</string>
+    <string name="live_tag">● LIVE</string>
+    <string name="live_title">Live</string>
+    <string name="live_now_caps">LIVE NOW</string>
+    <string name="live_count">%d live</string>
+    <string name="no_live">None live</string>
+    <string name="offline_short">Offline</string>
+    <string name="server_offline">Can’t reach the server</string>
+    <string name="no_buses_now">No buses running right now</string>
+    <string name="empty_live_hint">When a bus sets off it will show up here. Timetables are under “Lines”.</string>
+    <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
+    <string name="all_chip">All</string>
+    <string name="line_n">Line %s</string>
+    <!-- Map -->
+    <string name="satellite">Satellite</string>
+    <string name="my_location">My location</string>
+    <string name="line_details">Line details</string>
+    <string name="stop_details">Stop details</string>
+    <string name="next_stop_caps">NEXT STOP</string>
+    <string name="loading_timetable">Loading timetable…</string>
+    <string name="no_timetable">No timetable</string>
+    <string name="no_more_today_short">No more today</string>
+    <!-- Nearest stop -->
+    <string name="nearest_stop_title">Nearest stop</string>
+    <string name="nearest_allow_hint">Allow location to see the next departures near you</string>
+    <string name="finding_nearest">Finding the nearest stop…</string>
+    <string name="nearest_to_you_caps">CLOSEST TO YOU</string>
+    <string name="nearest_stop_caps">NEAREST STOP</string>
+    <string name="no_more_departures_today">No more departures today</string>
+    <!-- Lines -->
+    <string name="lines_subtitle">%1$d directions · %2$d live</string>
+    <string name="all_lines_caps">ALL LINES</string>
+    <string name="next_stop_inline">Next: %s</string>
+    <string name="no_service_today">No service today</string>
+    <string name="today_hours">Today %1$s – %2$s</string>
+    <string name="show_on_map">Show on map</string>
+    <string name="n_stops_caps">%d STOPS</string>
+    <string name="bus_arriving_eta">Bus arriving · %s</string>
+    <!-- Stops -->
+    <string name="nearest_to_you_sub">Closest to you</string>
+    <string name="stops_count">%d stops in Bitola</string>
+    <string name="nearest_to_me">Nearest to me</string>
+    <string name="favourites_caps">FAVOURITES</string>
+    <string name="nearby_caps">NEARBY</string>
+    <string name="all_stops_caps">ALL STOPS</string>
+    <string name="search_hint">Where are you going?</string>
+    <string name="arriving_caps">ARRIVING</string>
+    <string name="arriving">arriving</string>
+    <string name="timetable_caps">TIMETABLE</string>
+    <string name="hide_timetable">Hide full timetable</string>
+    <string name="show_timetable">Full timetable</string>
+    <!-- Arrival alerts -->
+    <string name="notify_me">Notify me</string>
+    <string name="alert_on">Alert is on</string>
+    <string name="alert_banner_title">Line %1$s · when %2$d min away</string>
+    <string name="alert_waiting">Waiting for the bus to set off…</string>
+    <string name="alert_now_away">Now %s away</string>
+    <string name="cancel_alert">Cancel alert</string>
+    <string name="alert_when_line">When line %s is:</string>
+    <string name="alert_footnote">You’ll be notified even if your phone is locked. Stops after 90 min.</string>
+    <string name="alert_update">Update</string>
+    <string name="alert_set">Set alert</string>
+    <string name="notif_permission_denied">Without notification permission I can’t alert you.</string>
+    <string name="notif_waiting_bus">waiting for the bus</string>
+    <string name="notif_tracking_line">Line %1$s → %2$s · %3$s</string>
+    <string name="notif_tracking_one">Tracking a bus</string>
+    <string name="notif_tracking_many">Tracking %d buses</string>
+    <string name="notif_preparing">Getting ready…</string>
+    <string name="notif_arriving_title">Line %s is arriving!</string>
+    <string name="notif_arriving_text">In %1$s at %2$s. Time to go.</string>
+    <string name="notif_expired_title">Alert expired</string>
+    <string name="notif_expired_text">Line %1$s didn’t reach %2$s in the last 90 min.</string>
+    <string name="channel_tracking">Bus tracking</string>
+    <string name="channel_tracking_desc">Quiet notification while you wait for a bus</string>
+    <string name="channel_arrival">Bus arriving</string>
+    <string name="channel_arrival_desc">Alert when the bus is close to your stop</string>
+    <!-- Widget -->
+    <string name="picker_title">Choose a stop</string>
+    <string name="picker_subtitle">The widget will show its next departures</string>
+    <string name="picker_offline">Can’t reach the server. Try again.</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_updating">Updating…</string>
+    <string name="widget_updated">updated %s</string>
+    <string name="widget_retry">Tap ↻ to try again</string>
+    <string name="widget_reconfigure">Remove and re-add it to choose a stop</string>
+    <!-- Holidays &amp; seasonal timetables -->
+    <string name="holiday_no_service">%s · no service</string>
+    <string name="religious_may_not_run">%s · may not run</string>
+    <string name="today_hours_seasonal">Today %1$s – %2$s · seasonal timetable</string>
+    <string name="no_service_short">No service</string>
+    <string name="holidays_seasons_caps">HOLIDAYS &amp; SEASONS</string>
+    <string name="season_range">Seasonal timetable %1$s – %2$s</string>
+    <string name="season_now">in effect now</string>
+    <string name="religious_tag">religious holiday</string>
+    <string-array name="weekdays_short"><item>Sun</item><item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item></string-array>
+    <!-- English names for the operator's (Macedonian) holiday descriptions -->
+    <string name="hol_new_year" translatable="false">New Year’s Day</string>
+    <string name="hol_christmas_eve" translatable="false">Orthodox Christmas Eve</string>
+    <string name="hol_christmas" translatable="false">Orthodox Christmas</string>
+    <string name="hol_epiphany" translatable="false">Epiphany</string>
+    <string name="hol_bayram" translatable="false">Eid al-Fitr (Ramazan Bayram)</string>
+    <string name="hol_good_friday" translatable="false">Orthodox Good Friday</string>
+    <string name="hol_easter_monday" translatable="false">Orthodox Easter Monday</string>
+    <string name="hol_pentecost" translatable="false">Pentecost Friday</string>
+    <string name="hol_labour" translatable="false">Labour Day</string>
+    <string name="hol_cyril_methodius" translatable="false">Saints Cyril and Methodius Day</string>
+    <string name="hol_republic" translatable="false">Republic Day (Ilinden)</string>
+    <string name="hol_dormition" translatable="false">Dormition of the Mother of God</string>
+    <string name="hol_independence" translatable="false">Independence Day</string>
+    <string name="hol_uprising" translatable="false">Day of the People’s Uprising</string>
+    <string name="hol_revolutionary" translatable="false">Day of the Macedonian Revolutionary Struggle</string>
+    <string name="hol_st_clement" translatable="false">Saint Clement of Ohrid Day</string>
+    <plurals name="buses_on_road">
+        <item quantity="one">%d bus on the road</item>
+        <item quantity="other">%d buses on the road</item>
+    </plurals>
 </resources>

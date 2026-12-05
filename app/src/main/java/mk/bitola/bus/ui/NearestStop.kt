@@ -1,5 +1,8 @@
 package mk.bitola.bus.ui
 
+import mk.bitola.bus.R
+import mk.bitola.bus.domain.DayService
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,8 +70,8 @@ fun NearestStopCard(
 ) {
     when {
         !hasPermission -> PromptRow(
-            title = "Најблиска постојка",
-            subtitle = "Дозволи локација за да ги видиш следните поласци до тебе",
+            title = stringResource(R.string.nearest_stop_title),
+            subtitle = stringResource(R.string.nearest_allow_hint),
             onClick = onRequestLocation,
             modifier = modifier,
         )
@@ -79,7 +82,7 @@ fun NearestStopCard(
         ) {
             CircularProgressIndicator(Modifier.size(16.dp), color = Mint, strokeWidth = 2.dp)
             Text(
-                "Ја барам најблиската постојка…",
+                stringResource(R.string.finding_nearest),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -130,9 +133,9 @@ private fun Loaded(
             }
             Column(Modifier.weight(1f)) {
                 val walkable = dist <= WALKABLE_M
-                SectionLabel(if (walkable) "НАЈБЛИСКУ ДО ТЕБЕ" else "НАЈБЛИСКА ПОСТОЈКА", color = Mint)
+                SectionLabel(stringResource(if (walkable) R.string.nearest_to_you_caps else R.string.nearest_stop_caps), color = Mint)
                 Text(
-                    stop.name,
+                    place(stop.name),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -147,7 +150,7 @@ private fun Loaded(
                         )
                     }
                     Text(
-                        if (walkable) walkLabel(dist) else "${distText(dist)} од тебе",
+                        if (walkable) walkLabel(dist) else stringResource(R.string.dist_away, distText(dist)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -156,7 +159,7 @@ private fun Loaded(
             }
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "Детали за постојката",
+                contentDescription = stringResource(R.string.stop_details),
                 tint = MaterialTheme.colorScheme.outline,
             )
         }
@@ -171,7 +174,7 @@ private fun Loaded(
                 itemsIndexed(nearby, key = { _, p -> "near-" + p.first.id }) { i, (s, _) ->
                     val sel = i == selIdx
                     Text(
-                        s.direction.ifBlank { s.name },
+                        place(s.direction.ifBlank { s.name }),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                         color = if (sel) Mint else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -187,7 +190,8 @@ private fun Loaded(
         }
 
         val d = details
-        val rows = remember(d, lineOf) { d?.let { soonestFirst(departureRows(it, lineOf)) } }
+        val today = rememberTodayService(vm)
+        val rows = remember(d, lineOf, today) { d?.let { soonestFirst(departureRows(it, lineOf, today)) } }
         Box(Modifier.fillMaxWidth().height(46.dp).padding(top = 8.dp), contentAlignment = Alignment.CenterStart) {
             when {
                 rows == null -> CircularProgressIndicator(
@@ -196,7 +200,9 @@ private fun Loaded(
                     strokeWidth = 2.dp,
                 )
                 rows.none { it.liveSeconds != null || it.nextTimes.isNotEmpty() } -> Text(
-                    "Нема повеќе поласци денес",
+                    // A holiday explains an empty list better than "no more departures".
+                    rows.firstNotNullOfOrNull { r -> r.today?.takeIf { it is DayService.NationalHoliday } }
+                        ?.let { serviceNote(it) } ?: stringResource(R.string.no_more_departures_today),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 18.dp),
@@ -256,15 +262,15 @@ private fun PromptRow(title: String, subtitle: String, onClick: () -> Unit, modi
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("Дозволи", color = Mint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.allow), color = Mint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
     }
 }
 
-private fun distText(m: Double): String = if (m < 1000) "${m.toInt()} м" else "%.1f км".format(m / 1000)
 
+@Composable
 private fun walkLabel(m: Double): String {
     val min = ceil(m / WALK_M_PER_MIN).toInt().coerceAtLeast(1)
-    return "$min мин пешки · ${distText(m)}"
+    return stringResource(R.string.walk_label, min, distText(m))
 }
 
 /** Live arrivals first (soonest), then by next scheduled time; lines with nothing left go last. */
